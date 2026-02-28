@@ -39,6 +39,9 @@ pub struct PlatformTexture<Type> {
     update_requested: Arc<AtomicBool>,
 }
 
+unsafe impl<Type> Send for PlatformTexture<Type> {}
+unsafe impl<Type> Sync for PlatformTexture<Type> {}
+
 impl<Type> PlatformTexture<Type> {
     pub fn id(&self) -> i64 {
         self.id
@@ -316,6 +319,9 @@ declare_class!(
         }
     }
 );
+
+unsafe impl Send for IrondashTexture {}
+unsafe impl Sync for IrondashTexture {}
 
 impl IrondashTexture {
     pub fn new_with_provider(

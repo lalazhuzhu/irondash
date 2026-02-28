@@ -125,27 +125,31 @@ impl PixelData<'_> {
     pub const FORMAT: PixelFormat = platform::PIXEL_DATA_FORMAT;
 }
 
-pub trait PixelDataProvider {
+pub trait PixelDataProvider: Send + Sync {
     fn get(&self) -> PixelData;
 }
 
 /// Actual type for pixel buffer payload.
-pub type BoxedPixelData = Box<dyn PixelDataProvider>;
+pub type BoxedPixelData = Box<dyn PixelDataProvider + Send + Sync>;
 
 /// Convenience implementation for pixel data texture.
 pub struct SimplePixelData {
-    width: i32,
-    height: i32,
-    data: Vec<u8>,
+    pub width: i32,
+    pub height: i32,
+    pub data: Vec<u8>,
 }
 
 impl SimplePixelData {
-    pub fn new_boxed(width: i32, height: i32, data: Vec<u8>) -> Box<Self> {
-        Box::new(Self {
+    pub fn new(width: i32, height: i32, data: Vec<u8>) -> Self {
+        Self {
             width,
             height,
             data,
-        })
+        }
+    }
+
+    pub fn new_boxed(width: i32, height: i32, data: Vec<u8>) -> Box<Self> {
+        Box::new(Self::new(width, height, data))
     }
 }
 
@@ -159,31 +163,50 @@ impl PixelDataProvider for SimplePixelData {
     }
 }
 
+// [V3] Allow SimplePixelData to act as PayloadProvider
+impl PayloadProvider<BoxedPixelData> for SimplePixelData {
+    fn get_payload(&self) -> BoxedPixelData {
+        // Clone data for new payload
+        Box::new(Self {
+            width: self.width,
+            height: self.height,
+            data: self.data.clone(),
+        })
+    }
+}
+
 //
 // Platform specific payloads.
 //
 
 #[cfg(target_os = "android")]
-mod android {
+pub mod android {
     // These can be obtained from texture using Texture::get(&self).
     pub type NativeWindow = super::platform::NativeWindow;
     pub type Surface = super::platform::Surface;
+
+    // [V3 Extension] HardwareBuffer support
+    pub use super::platform::hardware_buffer::{
+        BoxedHardwareBuffer, HardwareBufferProvider, NativeHardwareBuffer,
+        SimpleHardwareBufferProvider,
+    };
 }
 #[cfg(target_os = "android")]
 pub use android::*;
 
 #[cfg(any(target_os = "ios", target_os = "macos"))]
-mod darwin {
+pub mod darwin {
+    // pub mod darwin
     pub mod io_surface {
         pub use crate::platform::io_surface::*;
     }
 
-    pub trait IOSurfaceProvider {
+    pub trait IOSurfaceProvider: Send + Sync {
         fn get(&self) -> &io_surface::IOSurface;
     }
 
     /// Payload type for IOSurface backed texture.
-    pub type BoxedIOSurface = Box<dyn IOSurfaceProvider>;
+    pub type BoxedIOSurface = Box<dyn IOSurfaceProvider + Send + Sync>;
 }
 
 #[cfg(any(target_os = "ios", target_os = "macos"))]

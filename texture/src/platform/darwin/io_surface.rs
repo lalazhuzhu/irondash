@@ -21,6 +21,7 @@ pub struct IOSurface {
 }
 
 unsafe impl Send for IOSurface {}
+unsafe impl Sync for IOSurface {}
 
 impl Drop for IOSurface {
     fn drop(&mut self) {
